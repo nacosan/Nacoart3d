@@ -5,6 +5,8 @@
 export type Currency = "EUR" | "USD" | "GBP";
 export type Cents = number;
 export type BillingPeriod = "monthly" | "yearly";
+/** Periodo de una suscripción: "once" es un pago único que no se renueva. */
+export type SubscriptionPeriod = BillingPeriod | "once";
 
 export function assertCents(value: number): void {
   if (!Number.isSafeInteger(value)) {
@@ -81,15 +83,17 @@ export function splitFixed(total: Cents, fixedShares: readonly Cents[]): { holde
   return holderShare < 0 ? null : { holderShare };
 }
 
-/** Coste mensual equivalente. Un anual se divide entre 12 y se redondea al céntimo. */
-export function monthlyEquivalent(amount: Cents, period: BillingPeriod): Cents {
+/** Coste mensual equivalente. Un anual se divide entre 12 y se redondea al céntimo. Un pago único no es gasto recurrente. */
+export function monthlyEquivalent(amount: Cents, period: SubscriptionPeriod): Cents {
   assertCents(amount);
+  if (period === "once") return 0;
   return period === "monthly" ? amount : Math.round(amount / 12);
 }
 
 /** Coste anual equivalente, siempre a partir del importe contratado. */
-export function annualEquivalent(amount: Cents, period: BillingPeriod): Cents {
+export function annualEquivalent(amount: Cents, period: SubscriptionPeriod): Cents {
   assertCents(amount);
+  if (period === "once") return 0;
   return period === "yearly" ? amount : amount * 12;
 }
 

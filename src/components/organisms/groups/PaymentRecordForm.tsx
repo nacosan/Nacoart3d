@@ -38,7 +38,7 @@ export function PaymentRecordForm({
   idempotencyKey: string;
   today: string;
   asMember: boolean;
-  billingPeriod: "monthly" | "yearly";
+  billingPeriod: "monthly" | "yearly" | "once";
   /** Persona y renovación elegidas al pulsar "Añadir pago" en el calendario. */
   defaultMemberId?: string;
   defaultRenewal?: string;

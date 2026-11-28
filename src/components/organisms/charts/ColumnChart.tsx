@@ -34,7 +34,24 @@ const TICKS = [
  * Columnas de un solo tono con escala y 5 líneas de referencia. La columna
  * destacada (el mes en curso) usa la tinta oscura del acento y se rotula.
  */
-export function ColumnChart({ columns, caption, currency = "EUR" }: { columns: Column[]; caption: string; currency?: Currency }) {
+const TONES = {
+  accent: { bar: "fill-accent", highlight: "fill-accent-ink", label: "text-accent-ink" },
+  positive: { bar: "fill-positive", highlight: "fill-positive-ink", label: "text-positive-ink" },
+} as const;
+
+export function ColumnChart({
+  columns,
+  caption,
+  currency = "EUR",
+  tone = "accent",
+}: {
+  columns: Column[];
+  caption: string;
+  currency?: Currency;
+  /** Color de las columnas: lo pagado en el acento, lo cobrado en verde. */
+  tone?: keyof typeof TONES;
+}) {
+  const colors = TONES[tone];
   const axis = axisFormat(currency);
   const max = Math.max(0, ...columns.map((column) => column.value));
   const top = niceTop(max);
@@ -64,7 +81,7 @@ export function ColumnChart({ columns, caption, currency = "EUR" }: { columns: C
                   width="8"
                   y={100 - pct}
                   height={pct}
-                  className={column.highlight ? "fill-accent-ink" : "fill-accent"}
+                  className={column.highlight ? colors.highlight : colors.bar}
                 />
               </svg>
             );
@@ -75,7 +92,7 @@ export function ColumnChart({ columns, caption, currency = "EUR" }: { columns: C
         {columns.map((column, index) => (
           <span
             key={column.key}
-            className={`min-w-0 flex-1 truncate text-center text-[0.75rem] ${column.highlight ? "font-semibold text-accent-ink" : "text-muted"} ${
+            className={`min-w-0 flex-1 truncate text-center text-[0.75rem] ${column.highlight ? `font-semibold ${colors.label}` : "text-muted"} ${
               // En pantallas estrechas, un mes de cada dos (contando hacia atrás desde el actual).
               (columns.length - 1 - index) % 2 === 1 && !column.highlight ? "max-sm:invisible" : ""
             }`}

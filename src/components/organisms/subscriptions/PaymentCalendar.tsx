@@ -51,13 +51,16 @@ function groupLabel(segment: CalendarSegment) {
 /** Qué día fue (el pago o la renovación) y hasta cuándo cubre. */
 function details(segment: CalendarSegment, currency: Currency): { title: string; first: string; second: string } {
   const amount = formatMoney(segment.status === "awaiting" ? segment.declared : segment.due, currency);
-  const until = `Hasta el ${formatDay(segment.through, true)}`;
+  // Pago único: empieza y acaba el mismo día; no renueva ni cubre un periodo.
+  const once = segment.from === segment.through;
+  const until = once ? "Pago único" : `Hasta el ${formatDay(segment.through, true)}`;
+  const renewed = once ? "Pago el" : "Renovó el";
   switch (segment.status) {
     case "paid":
       return {
         title: groupLabel(segment) ?? "Pagado",
         first: segment.paidOn ? `Pagado el ${formatDay(segment.paidOn, true)} · ${formatMoney(segment.confirmed, currency)}` : "Pagado",
-        second: `Cubre hasta el ${formatDay(segment.through, true)}`,
+        second: once ? "Pago único" : `Cubre hasta el ${formatDay(segment.through, true)}`,
       };
     case "partial":
       return {
@@ -69,14 +72,14 @@ function details(segment: CalendarSegment, currency: Currency): { title: string;
       return {
         title: "Por confirmar",
         first: `Declarado${segment.paidOn ? ` el ${formatDay(segment.paidOn, true)}` : ""} · ${amount}`,
-        second: `Cubriría hasta el ${formatDay(segment.through, true)}`,
+        second: once ? "Pago único" : `Cubriría hasta el ${formatDay(segment.through, true)}`,
       };
     case "overdue":
-      return { title: "Vencido", first: `Renovó el ${formatDay(segment.from, true)} · ${amount}`, second: until };
+      return { title: "Vencido", first: `${renewed} ${formatDay(segment.from, true)} · ${amount}`, second: until };
     case "pending":
-      return { title: "Pendiente", first: `Renovó el ${formatDay(segment.from, true)} · ${amount}`, second: until };
+      return { title: "Pendiente", first: `${renewed} ${formatDay(segment.from, true)} · ${amount}`, second: until };
     default:
-      return { title: "Próximo", first: `Renueva el ${formatDay(segment.from, true)} · ${amount}`, second: until };
+      return { title: "Próximo", first: `${once ? "Pago el" : "Renueva el"} ${formatDay(segment.from, true)} · ${amount}`, second: until };
   }
 }
 

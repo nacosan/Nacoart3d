@@ -70,8 +70,9 @@ export function compareDates(a: ISODate, b: ISODate): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Fecha k-ésima de un calendario mensual o anual desde su ancla. */
-export function scheduleDate(anchor: ISODate, period: "monthly" | "yearly", index: number): ISODate {
+/** Fecha k-ésima de un calendario mensual o anual desde su ancla. Un pago único solo tiene la 0. */
+export function scheduleDate(anchor: ISODate, period: "monthly" | "yearly" | "once", index: number): ISODate {
+  if (period === "once") return anchor;
   return addMonths(anchor, period === "monthly" ? index : index * 12);
 }
 
@@ -93,10 +94,11 @@ export function nextScheduleDate(
 /** Fechas del calendario dentro de [from, to] (ambos incluidos). */
 export function scheduleBetween(
   anchor: ISODate,
-  period: "monthly" | "yearly",
+  period: "monthly" | "yearly" | "once",
   from: ISODate,
   to: ISODate,
 ): ISODate[] {
+  if (period === "once") return anchor >= from && anchor <= to ? [anchor] : [];
   const dates: ISODate[] = [];
   for (let index = 0; ; index += 1) {
     const candidate = scheduleDate(anchor, period, index);

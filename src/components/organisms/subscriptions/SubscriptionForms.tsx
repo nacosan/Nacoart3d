@@ -147,7 +147,7 @@ export function PaymentForm({
   /** Renovaciones sin pagar; title es el nombre del mes ("noviembre de 2026"). */
   renewals: { value: string; label: string; amount: string; title: string }[];
   defaultRenewal: string;
-  billingPeriod: "monthly" | "yearly";
+  billingPeriod: "monthly" | "yearly" | "once";
   currency: Currency;
 }) {
   const [state, action] = useActionState(registerPayment.bind(null, id), EMPTY_FORM_STATE);

@@ -68,7 +68,7 @@ function toModel(row: SubscriptionRow, viewerId: string): PersonalSubscription {
     nickname: row.nickname,
     categoryId: isCategoryId(row.category_id) ? row.category_id : "otros",
     currency: isCurrency(row.currency) ? row.currency : "EUR",
-    billingPeriod: row.billing_period === "yearly" ? "yearly" : "monthly",
+    billingPeriod: row.billing_period === "yearly" || row.billing_period === "once" ? row.billing_period : "monthly",
     renewalAnchor: row.renewal_anchor,
     status: (STATUSES as readonly string[]).includes(row.status) ? (row.status as SubscriptionStatus) : "active",
     cancelledOn: row.cancelled_on,

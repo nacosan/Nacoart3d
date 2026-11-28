@@ -2,7 +2,8 @@ import { Icon } from "@/components/atoms/Icon";
 import { HUE_DOT, HUE_FILL } from "@/components/atoms/tones";
 import { HUES, type Hue } from "@/lib/catalog";
 import type { GroupMember } from "@/lib/data/groups";
-import { formatMoney, type Cents, type Currency } from "@/lib/finance/money";
+import { formatMoney, type Cents, type Currency, type SubscriptionPeriod } from "@/lib/finance/money";
+import { PER_LABEL } from "@/lib/subscriptions/personal";
 
 /**
  * Un color distinto por persona. Se respeta el color de su perfil salvo que ya
@@ -45,7 +46,7 @@ export function ShareBar({
   members: GroupMember[];
   total: Cents;
   currency: Currency;
-  period: "monthly" | "yearly";
+  period: SubscriptionPeriod;
   showAllAmounts: boolean;
   /** No repetir "Tu parte" encima (cuando ya es la cifra principal de la tarjeta). */
   hideMine?: boolean;
@@ -58,7 +59,7 @@ export function ShareBar({
   const ordered = [...members].sort((a, b) => Number(b.isMe) - Number(a.isMe));
   const me = ordered.find((member) => member.isMe);
   const mine = me ? (shares.get(me.memberId) ?? 0) : 0;
-  const per = period === "monthly" ? "al mes" : "al año";
+  const per = PER_LABEL[period];
   // Huecos de 1,5 % entre tramos; el resto se reparte en proporción.
   const gap = ordered.length > 1 ? 1.5 : 0;
   const usable = 100 - gap * (ordered.length - 1);

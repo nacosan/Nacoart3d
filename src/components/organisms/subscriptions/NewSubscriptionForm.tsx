@@ -12,7 +12,7 @@ import { ServiceMark } from "@/components/atoms/ServiceMark";
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from "@/lib/catalog";
 import type { CatalogPlan, CatalogService } from "@/lib/data/catalog";
 import { formatDay } from "@/lib/finance/dates";
-import { centsToInput, formatMoney, parseAmountToCents, type Currency } from "@/lib/finance/money";
+import { centsToInput, formatMoney, parseAmountToCents, type Currency, type SubscriptionPeriod } from "@/lib/finance/money";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -49,10 +49,16 @@ export function NewSubscriptionForm({
   // Campos que rellena el plan (editables).
   const [name, setName] = useState(v.name ?? "");
   const [category, setCategory] = useState<CategoryId>("video");
-  const [period, setPeriod] = useState<"monthly" | "yearly">("monthly");
+  const [period, setPeriod] = useState<SubscriptionPeriod>(
+    v.period === "yearly" || v.period === "once" ? v.period : "monthly",
+  );
+  // Pago único: una sola fecha, sin renovaciones ni grupo.
+  const once = period === "once";
   const [amount, setAmount] = useState(v.amount ?? "");
   const [money, setMoney] = useState<string>(currency);
   const [manageUrl, setManageUrl] = useState(v.manageUrl ?? "");
+  // Sin fecha conocida: se desactiva el campo y se usa hoy como fecha de renovación.
+  const [noDate, setNoDate] = useState(false);
 
   // Compartir.
   const [shared, setShared] = useState(false);
@@ -106,9 +112,9 @@ export function NewSubscriptionForm({
   const verifiedMax = plan?.maxMembers && plan.maxMembers >= 2 ? plan.maxMembers : null;
   const capacity = verifiedMax ?? (Number(maxMembers) >= 2 ? Number(maxMembers) : null);
   // Cualquier suscripción se puede compartir; en los planes familiares viene activado.
-  const canShare = custom || plan !== null;
-  const asOwner = shared && role === "owner";
-  const asMember = shared && role === "member";
+  const canShare = (custom || plan !== null) && !once;
+  const asOwner = canShare && shared && role === "owner";
+  const asMember = canShare && shared && role === "member";
   const used = 1 + guests.length + invites.length;
   const full = capacity !== null && used >= capacity;
 
@@ -319,9 +325,11 @@ export function NewSubscriptionForm({
               name="period"
               defaultValue={period}
               error={e.period}
+              onChange={(value) => setPeriod(value as SubscriptionPeriod)}
               options={[
                 { value: "monthly", label: "Cada mes" },
                 { value: "yearly", label: "Cada año" },
+                { value: "once", label: "Pago único", hint: "No se renueva" },
               ]}
             />
           ) : (
@@ -333,7 +341,7 @@ export function NewSubscriptionForm({
               label="Importe"
               name="amount"
               error={e.amount}
-              hint={shared ? "Precio total del plan" : undefined}
+              hint={canShare && shared ? "Precio total del plan" : undefined}
             >
               {(props) => (
                 <input
@@ -359,13 +367,45 @@ export function NewSubscriptionForm({
             </Field>
           </div>
 
-          <Field
-            label="Fecha de renovación"
-            name="anchor"
-            error={e.anchor}
-          >
-            {(props) => <input {...props} name="anchor" type="date" required defaultValue={v.anchor ?? today} />}
-          </Field>
+          <div className="flex flex-col gap-3">
+            <Field
+              label={once ? "Fecha del pago" : "Fecha de renovación"}
+              name="anchor"
+              error={e.anchor}
+              hint={noDate ? `Se tomará hoy como fecha ${once ? "del pago" : "de renovación"}.` : undefined}
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  name="anchor"
+                  type="date"
+                  required={!noDate}
+                  disabled={noDate}
+                  defaultValue={v.anchor ?? today}
+                  className={`${props.className} disabled:cursor-not-allowed disabled:opacity-50`}
+                />
+              )}
+            </Field>
+            {noDate ? <input type="hidden" name="anchor" value={today} /> : null}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={noDate}
+              aria-controls="campo-anchor"
+              onClick={() => setNoDate(!noDate)}
+              className="flex w-full items-center justify-between gap-4 text-left"
+            >
+              <span className="text-small font-semibold">{once ? "No sé la fecha del pago" : "No sé la fecha de renovación"}</span>
+              <span
+                aria-hidden="true"
+                className={`inline-flex h-7 w-12 flex-none items-center rounded-full p-0.5 transition-colors duration-150 ${
+                  noDate ? "justify-end bg-primary" : "justify-start bg-control"
+                }`}
+              >
+                <span className="size-6 rounded-full bg-white shadow" />
+              </span>
+            </button>
+          </div>
 
           {canShare ? (
             <section aria-labelledby="compartir" className="flex flex-col gap-4 rounded-inner border border-border p-4 sm:p-5">

@@ -60,9 +60,10 @@ export async function createSubscription(_prev: FormState, formData: FormData): 
   if (name.length < 1 || name.length > 80) fieldErrors.name = "Escribe el nombre del servicio (hasta 80 caracteres).";
   if (!isCategoryId(values.category)) fieldErrors.category = "Elige una categoría.";
   if (!isCurrency(values.currency)) fieldErrors.currency = "Elige una moneda.";
-  if (values.period !== "monthly" && values.period !== "yearly") fieldErrors.period = "Elige cada cuánto pagas.";
+  if (!["monthly", "yearly", "once"].includes(values.period)) fieldErrors.period = "Elige cada cuánto pagas.";
+  const once = values.period === "once";
   const anchor = isoDate(values.anchor);
-  if (!anchor) fieldErrors.anchor = "Elige la fecha en que se cobra.";
+  if (!anchor) fieldErrors.anchor = once ? "Elige la fecha del pago." : "Elige la fecha en que se cobra.";
   if (!["active", "trial", "paused"].includes(values.status)) fieldErrors.status = "Elige un estado.";
   const amount = parseAmountToCents(values.amount);
   const amountProblem = amountError(amount, true);
@@ -74,7 +75,8 @@ export async function createSubscription(_prev: FormState, formData: FormData): 
   if (values.nickname.length > 60) fieldErrors.nickname = "El nombre puede tener hasta 60 caracteres.";
 
   // Miembro de un plan que paga otra persona: se guarda su parte y no se crea grupo.
-  const asMember = values.participation === "member";
+  // Un pago único no se comparte: no hay renovaciones que repartir.
+  const asMember = values.participation === "member" && !once;
   let myShare: number | null = null;
   if (asMember) {
     myShare = parseAmountToCents(values.myShare);
@@ -82,7 +84,7 @@ export async function createSubscription(_prev: FormState, formData: FormData): 
     else if (amount !== null && myShare > amount) fieldErrors.myShare = "Tu parte no puede ser mayor que el precio total.";
     if (values.planOwnerName.length > 60) fieldErrors.planOwnerName = "El nombre puede tener hasta 60 caracteres.";
   }
-  const shared = values.shared === "on" && !asMember;
+  const shared = values.shared === "on" && !asMember && !once;
   const guests = formData.getAll("guests").map((value) => String(value).trim()).filter(Boolean);
   const invites = formData.getAll("invites").map((value) => String(value).trim().toLowerCase()).filter(Boolean);
   let maxMembers: number | null = null;

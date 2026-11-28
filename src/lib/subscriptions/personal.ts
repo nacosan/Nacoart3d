@@ -9,7 +9,7 @@
  */
 import type { CategoryId } from "../catalog.ts";
 import { addDays, addMonths, monthKey, nextScheduleDate, scheduleBetween, toISODate, parseISODate, type ISODate } from "../finance/dates.ts";
-import { annualEquivalent, monthlyEquivalent, sumCents, type BillingPeriod, type Cents, type Currency } from "../finance/money.ts";
+import { annualEquivalent, monthlyEquivalent, sumCents, type Cents, type Currency, type SubscriptionPeriod } from "../finance/money.ts";
 
 export type SubscriptionStatus = "active" | "trial" | "paused" | "cancelled";
 
@@ -20,10 +20,22 @@ export const STATUS_LABEL: Record<SubscriptionStatus, string> = {
   cancelled: "Cancelada",
 };
 
-export const PERIOD_LABEL: Record<BillingPeriod, string> = {
+export const PERIOD_LABEL: Record<SubscriptionPeriod, string> = {
   monthly: "Mensual",
   yearly: "Anual",
+  once: "Pago único",
 };
+
+/** Cómo se lee el precio: "al mes", "al año" o "pago único". */
+export const PER_LABEL: Record<SubscriptionPeriod, string> = {
+  monthly: "al mes",
+  yearly: "al año",
+  once: "pago único",
+};
+
+export function isOneTime(sub: Pick<PersonalSubscription, "billingPeriod">): boolean {
+  return sub.billingPeriod === "once";
+}
 
 export interface PriceRow {
   amountCents: Cents;
@@ -50,7 +62,8 @@ export interface PersonalSubscription {
   nickname: string | null;
   categoryId: CategoryId;
   currency: Currency;
-  billingPeriod: BillingPeriod;
+  /** "once": pago único en renewalAnchor; no se renueva ni se puede compartir. */
+  billingPeriod: SubscriptionPeriod;
   renewalAnchor: ISODate;
   status: SubscriptionStatus;
   cancelledOn: ISODate | null;
@@ -157,6 +170,7 @@ export function annualCost(sub: PersonalSubscription, today: ISODate): Cents {
 /** Próxima fecha del calendario igual o posterior a hoy (solo si sigue en marcha). */
 export function nextRenewal(sub: PersonalSubscription, today: ISODate): ISODate | null {
   if (!isRunning(sub)) return null;
+  if (sub.billingPeriod === "once") return sub.renewalAnchor >= today ? sub.renewalAnchor : null;
   return nextScheduleDate(sub.renewalAnchor, sub.billingPeriod, today);
 }
 
@@ -240,7 +254,8 @@ export interface CurrencyTotal {
 export function totalsByCurrency(subs: readonly PersonalSubscription[], today: ISODate, preferred: Currency): CurrencyTotal[] {
   const map = new Map<Currency, CurrencyTotal>();
   for (const sub of subs) {
-    if (!isRunning(sub)) continue;
+    // Un pago único no es gasto mensual ni anual.
+    if (!isRunning(sub) || isOneTime(sub)) continue;
     const row = map.get(sub.currency) ?? { currency: sub.currency, monthly: 0, annual: 0, count: 0 };
     row.monthly += monthlyCost(sub, today);
     row.annual += annualCost(sub, today);
@@ -261,7 +276,7 @@ export interface CategoryTotal {
 export function categoryTotals(subs: readonly PersonalSubscription[], today: ISODate, currency: Currency): CategoryTotal[] {
   const map = new Map<CategoryId, CategoryTotal>();
   for (const sub of subs) {
-    if (!isRunning(sub) || sub.currency !== currency) continue;
+    if (!isRunning(sub) || isOneTime(sub) || sub.currency !== currency) continue;
     const amount = monthlyCost(sub, today);
     const row = map.get(sub.categoryId) ?? { categoryId: sub.categoryId, amount: 0, items: [] };
     row.amount += amount;

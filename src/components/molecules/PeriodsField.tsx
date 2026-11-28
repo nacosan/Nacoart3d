@@ -11,7 +11,7 @@ const OPTIONS = [
 
 /**
  * Cuántas renovaciones seguidas cubre un pago. Solo en planes mensuales: en
- * uno anual cada pago ya es un año, así que se envía 1 sin preguntar.
+ * uno anual o de pago único se envía 1 sin preguntar.
  */
 export function PeriodsField({
   billingPeriod,
@@ -19,12 +19,12 @@ export function PeriodsField({
   onChange,
   error,
 }: {
-  billingPeriod: "monthly" | "yearly";
+  billingPeriod: "monthly" | "yearly" | "once";
   value: number;
   onChange: (periods: number) => void;
   error?: string;
 }) {
-  if (billingPeriod === "yearly") return <input type="hidden" name="periods" value="1" />;
+  if (billingPeriod !== "monthly") return <input type="hidden" name="periods" value="1" />;
   return (
     <Field label="¿Cuántos meses cubre?" name="periods" error={error}>
       {(props) => (

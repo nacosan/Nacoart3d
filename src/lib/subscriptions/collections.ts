@@ -71,9 +71,12 @@ function activeOn(member: MembershipRow, date: ISODate): boolean {
   return member.joinedOn <= date && (member.leftOn === null || member.leftOn > date);
 }
 
-const PERIOD_MONTHS = { monthly: 1, yearly: 12 } as const;
+// Un pago único ocupa un mes en el calendario y no tiene siguiente renovación.
+const PERIOD_MONTHS = { monthly: 1, yearly: 12, once: 1 } as const;
 
 function nextRenewal(sub: PersonalSubscription, date: ISODate): ISODate {
+  // Fin exclusivo del plazo: un pago único termina el mismo día.
+  if (sub.billingPeriod === "once") return addDays(date, 1);
   // Margen de unos días: con anclas a final de mes, la siguiente puede caer después de "fecha + 1 mes".
   const window = addDays(addMonths(date, PERIOD_MONTHS[sub.billingPeriod]), 4);
   return scheduleBetween(sub.renewalAnchor, sub.billingPeriod, addDays(date, 1), window)[0];
@@ -286,7 +289,7 @@ export function calendarSegments(
   installments: Installment[],
   rangeStart: number,
   rangeLength: number,
-  billingPeriod: "monthly" | "yearly",
+  billingPeriod: "monthly" | "yearly" | "once",
 ): CalendarSegment[] {
   const groups: Installment[][] = [];
   for (const item of installments) {

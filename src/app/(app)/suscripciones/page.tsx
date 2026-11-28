@@ -13,7 +13,7 @@ import { getProfile } from "@/lib/data/profile";
 import { requireSession } from "@/lib/data/session";
 import { listSubscriptions } from "@/lib/data/subscriptions";
 import { daysBetween, formatDay } from "@/lib/finance/dates";
-import { isRunning, missingRenewals, myShareOf, nextRenewal, priceOn, titleOf, type PersonalSubscription } from "@/lib/subscriptions/personal";
+import { PER_LABEL, isRunning, missingRenewals, myShareOf, nextRenewal, priceOn, titleOf, type PersonalSubscription } from "@/lib/subscriptions/personal";
 import { relativeDays, todayIn } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Suscripciones · ManagSub" };
@@ -132,11 +132,13 @@ function SubscriptionCard({ sub, today }: { sub: PersonalSubscription; today: st
           <p className="text-small text-muted">
             {next ? (
               <>
-                Renueva el {formatDay(next)}
+                {sub.billingPeriod === "once" ? "Pago el" : "Renueva el"} {formatDay(next)}
                 <span className="block">{relativeDays(daysBetween(today, next))}</span>
               </>
             ) : sub.status === "cancelled" && sub.paidThroughDate ? (
               <>Pagada hasta el {formatDay(sub.paidThroughDate, true)}</>
+            ) : sub.billingPeriod === "once" ? (
+              <>Pagada el {formatDay(sub.renewalAnchor, true)}</>
             ) : (
               "Sin renovaciones previstas"
             )}
@@ -145,7 +147,7 @@ function SubscriptionCard({ sub, today }: { sub: PersonalSubscription; today: st
             <Money cents={myShareOf(sub, priceOn(sub.prices, today))} currency={sub.currency} className="text-body font-semibold" />
             <span className="block text-[0.8125rem] text-muted">
               {sub.mode === "shared" || sub.participation === "member" ? "tu parte " : ""}
-              {sub.billingPeriod === "monthly" ? "al mes" : "al año"}
+              {PER_LABEL[sub.billingPeriod]}
             </span>
           </p>
         </div>

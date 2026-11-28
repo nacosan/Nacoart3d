@@ -47,12 +47,14 @@ export function ChoiceGroup({
   options,
   defaultValue,
   error,
+  onChange,
 }: {
   legend: string;
   name: string;
   options: { value: string; label: string; hint?: string }[];
   defaultValue?: string;
   error?: string;
+  onChange?: (value: string) => void;
 }) {
   return (
     <fieldset className="flex flex-col gap-1.5" aria-describedby={error ? `campo-${name}-error` : undefined}>
@@ -69,6 +71,7 @@ export function ChoiceGroup({
                 name={name}
                 value={option.value}
                 defaultChecked={defaultValue === option.value}
+                onChange={onChange ? () => onChange(option.value) : undefined}
                 required
                 className="size-4 accent-primary focus-visible:outline-none"
               />

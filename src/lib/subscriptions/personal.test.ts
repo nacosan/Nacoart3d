@@ -213,3 +213,54 @@ describe("periodo que cubre un pago", () => {
     assert.equal(coverageOf("2026-08-05", "yearly", 1).through, "2027-08-04");
   });
 });
+
+import { ownInstallments, calendarSegments, monthIndex } from "./collections.ts";
+
+describe("pago único", () => {
+  const once = (overrides: Partial<PersonalSubscription> = {}) =>
+    sub({
+      billingPeriod: "once",
+      renewalAnchor: "2026-12-10",
+      trackingFrom: "2026-11-01",
+      prices: [{ amountCents: 4999, effectiveFrom: "2026-12-10" }],
+      ...overrides,
+    });
+
+  test("no cuenta como gasto mensual ni anual", () => {
+    assert.equal(monthlyCost(once(), "2026-11-26"), 0);
+    const totals = totalsByCurrency([once(), sub()], "2026-11-26", "EUR");
+    assert.equal(totals[0].monthly, 1299);
+    assert.equal(totals[0].count, 1);
+    assert.equal(categoryTotals([once()], "2026-11-26", "EUR").length, 0);
+  });
+
+  test("una sola fecha: se prevé si es futura y no se repite", () => {
+    assert.equal(nextRenewal(once(), "2026-11-26"), "2026-12-10");
+    assert.equal(nextRenewal(once(), "2026-12-11"), null);
+    const rows = forecasts(once(), "2026-11-26", "2028-12-31");
+    assert.deepEqual(rows.map((row) => row.date), ["2026-12-10"]);
+  });
+
+  test("si ya pasó y no se ha anotado, avisa una sola vez", () => {
+    const past = once({ renewalAnchor: "2026-11-05", prices: [{ amountCents: 4999, effectiveFrom: "2026-11-05" }] });
+    assert.deepEqual(missingRenewals(past, "2027-06-01").map((row) => row.date), ["2026-11-05"]);
+    const paid = { ...past, entries: [
+      { id: "p1", kind: "personal_payment" as const, amountCents: 4999, occurredOn: "2026-11-05", renewalDate: "2026-11-05", voidsEntryId: null, concept: null },
+    ] };
+    assert.equal(missingRenewals(paid, "2027-06-01").length, 0);
+  });
+
+  test("en el calendario ocupa un solo mes y termina el mismo día", () => {
+    const rows = ownInstallments(once(), "2026-11-26", "2027-12-31");
+    assert.equal(rows.length, 1);
+    const segments = calendarSegments(rows, monthIndex(2026, 1), 24, "once");
+    assert.equal(segments.length, 1);
+    assert.equal(segments[0].span, 1);
+    assert.equal(segments[0].from, "2026-12-10");
+    assert.equal(segments[0].through, "2026-12-10");
+  });
+
+  test("el pago cubre ese día", () => {
+    assert.deepEqual(coverageOf("2026-12-10", "once", 1), { through: "2026-12-10", label: "10 dic 2026" });
+  });
+});

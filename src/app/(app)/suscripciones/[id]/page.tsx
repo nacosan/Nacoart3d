@@ -37,6 +37,7 @@ import { addDays, addMonths, daysBetween, formatDay, formatMonthLong, formatMont
 import { centsToInput, formatMoney, monthlyEquivalent } from "@/lib/finance/money";
 import { calendarSegments, installmentsFor, monthIndex, ownInstallments } from "@/lib/subscriptions/collections";
 import {
+  PER_LABEL,
   PERIOD_LABEL,
   forecasts,
   isRunning,
@@ -96,7 +97,7 @@ export default async function SubscriptionPage(props: PageProps<"/suscripciones/
   const memberPayments = payments.status === "ok" ? payments.data : [];
   const plan = catalog.flatMap((service) => service.plans).find((item) => item.id === sub.planId) ?? null;
   // Se puede compartir si es personalizada, o si el plan admite más de una persona (o no se sabe).
-  const canShare = !shared && sub.participation !== "member" && (plan === null || plan.maxMembers === null || plan.maxMembers >= 2);
+  const canShare = !shared && sub.participation !== "member" && sub.billingPeriod !== "once" && (plan === null || plan.maxMembers === null || plan.maxMembers >= 2);
 
   // Calendario: año pedido en la URL (?anio=2027) o el actual.
   const currentYear = parseISODate(today).year;
@@ -336,7 +337,7 @@ function Overview({ sub, today, members }: { sub: PersonalSubscription; today: s
   const price = priceOn(sub.prices, today);
   const next = nextRenewal(sub, today);
   const coming = forecasts(sub, today, addMonths(today, sub.billingPeriod === "monthly" ? 3 : 24)).slice(0, 3);
-  const per = sub.billingPeriod === "monthly" ? "al mes" : "al año";
+  const per = PER_LABEL[sub.billingPeriod];
   // Si no pagas tú el plan, lo primero es lo que pagas tú y después el total.
   const notOwner = sub.role === "member" || sub.participation === "member";
   const mine = myShareOf(sub, price);
@@ -415,7 +416,17 @@ function Overview({ sub, today, members }: { sub: PersonalSubscription; today: s
       ) : null}
 
       <div className="mt-6 border-t border-rule pt-5">
-        {next ? (
+        {sub.billingPeriod === "once" && sub.status !== "cancelled" ? (
+          <>
+            <p className="text-small text-muted">{next ? "Fecha del pago" : "Pagada una vez"}</p>
+            <p className="text-body font-semibold">
+              {formatDay(sub.renewalAnchor, true)}{" "}
+              <span className="font-normal text-muted">
+                · {next ? relativeDays(daysBetween(today, next)) : "no se renueva"}
+              </span>
+            </p>
+          </>
+        ) : next ? (
           <>
             <p className="text-small text-muted">Próxima renovación</p>
             <p className="text-body font-semibold">
@@ -467,7 +478,12 @@ function PaymentPanel({ sub, today, requested }: { sub: PersonalSubscription; to
         row.date === today ? " (hoy)" : row.date > today ? " (por adelantado)" : ""
       }`,
       amount: centsToInput(row.due - row.confirmed),
-      title: sub.billingPeriod === "monthly" ? formatMonthLong(row.date) : `el año desde el ${formatDay(row.date, true)}`,
+      title:
+        sub.billingPeriod === "monthly"
+          ? formatMonthLong(row.date)
+          : sub.billingPeriod === "once"
+            ? `el pago único del ${formatDay(row.date, true)}`
+            : `el año desde el ${formatDay(row.date, true)}`,
     }));
   // Meses pendientes de anotar, entre paréntesis en el aviso: "2 por anotar (sep, oct)".
   const missingMonths = missing
